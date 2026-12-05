@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>WiFiBox</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/upload.js" defer></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="masthead">
+      <a href="/" class="brand"><span class="mark" aria-hidden="true">↔</span>WiFiBox</a>
+      <p>Truyền tệp qua Wi‑Fi</p>
+    </header>
+
+    {{if .Preview}}
+    <section class="card media-card">
+      <a class="button quiet" href="/">Quay lại danh sách</a>
+      <h1>{{.Preview}}</h1>
+      {{if eq .MediaType "image"}}
+        <img class="media" src="/media?name={{.Preview}}" alt="{{.Preview}}">
+      {{else if eq .MediaType "video"}}
+        <video class="media" src="/media?name={{.Preview}}" controls playsinline preload="metadata"></video>
+      {{else}}
+        <audio class="media" src="/media?name={{.Preview}}" controls preload="metadata"></audio>
+      {{end}}
+      <p><a class="button primary" href="/download?name={{.Preview}}">Tải tệp</a></p>
+    </section>
+
+    {{else}}
+    {{if .Error}}<p class="notice failure" role="alert">{{.Error}}</p>{{end}}
+    {{if .Message}}<p class="notice" role="status">{{.Message}}</p>{{end}}
+    <div class="dashboard{{if not .Desktop}} single-column{{end}}">
+      {{if .Desktop}}
+      <section class="card connect">
+        <h1>Kết nối thiết bị</h1>
+        {{if .Addresses}}
+        <div class="connect-inner">
+          <img class="qr" src="/qr.png" width="120" height="120" alt="Mã QR mở WiFiBox">
+          <div class="connect-detail">
+            <span class="hint">Địa chỉ cho điện thoại và TV</span>
+            {{range .Addresses}}<div><a class="address" href="{{.}}">{{.}}</a></div>{{end}}
+          </div>
+        </div>
+        <p class="helper">Quét QR hoặc nhập địa chỉ trên thiết bị cùng mạng.</p>
+        {{else}}
+        <p class="notice">Chưa tìm thấy IP nội bộ. Hãy kết nối máy tính vào mạng rồi mở lại WiFiBox.</p>
+        {{end}}
+      </section>
+      {{end}}
+
+      <section class="card upload">
+        <h2>Gửi tệp</h2>
+        <form id="upload" action="/upload" method="post" enctype="multipart/form-data">
+          <input type="hidden" name="token" value="{{.Token}}">
+          <div class="drop" id="drop">
+            <label for="files">Chọn tệp</label>
+            <input id="files" name="files" type="file" multiple required>
+            <p class="helper">Hoặc kéo thả tệp vào đây.</p>
+          </div>
+          <button class="primary" id="send" type="submit">Gửi vào WiFiBox</button>
+          <progress id="progress" max="100" value="0" hidden></progress>
+          <p id="upload-result" class="upload-result" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+
+      <section class="card library">
+        <header class="section-header">
+          <div><h2>Tệp đã chia sẻ</h2>
+          <p class="helper">Mở hoặc tải các tệp trong kho WiFiBox.</p></div>
+          <a class="button quiet" href="/">Làm mới</a>
+        </header>
+        <div id="file-list">{{template "fileList" .Files}}</div>
+        {{if .Desktop}}
+        <form action="/open-folder" method="post" class="open-folder">
+          <input type="hidden" name="token" value="{{.Token}}">
+          <button class="quiet" type="submit">Mở thư mục</button>
+          <span class="path">{{.Folder}}</span>
+        </form>
+        {{end}}
+      </section>
+    </div>
+    {{end}}
+  </main>
+</body>
+</html>
+
+{{define "fileList"}}
+  {{if .}}
+  <ul class="files">
+    {{range .}}
+    <li>
+      <div class="file-info">
+        <strong>{{.Name}}</strong>
+        <span class="helper">{{.Size}}</span>
+      </div>
+      <div class="file-actions">
+        {{if .Media}}<a class="button quiet" href="/preview?name={{.Name}}">Mở</a>{{end}}
+        <a class="button quiet" href="/download?name={{.Name}}">Tải</a>
+      </div>
+    </li>
+    {{end}}
+  </ul>
+  {{else}}
+  <p class="empty">Chưa có tệp nào. Tệp gửi lên sẽ xuất hiện ở đây.</p>
+  {{end}}
+{{end}}
