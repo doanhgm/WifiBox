@@ -20,6 +20,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"syscall"
 
 	"github.com/skip2/go-qrcode"
 )
@@ -217,11 +218,20 @@ func (app *transferApp) upload(w http.ResponseWriter, r *http.Request) {
 		}
 		log.Printf("Nhận tệp: %v", err)
 		status := http.StatusBadRequest
-		failure := "Không nhận xong tệp. Kiểm tra kết nối và dung lượng ổ đĩa, rồi thử lại."
+		failure := "Không nhận đủ dữ liệu tệp. Kiểm tra kết nối giữa hai thiết bị rồi thử lại."
 		var limit *http.MaxBytesError
-		if errors.As(err, &limit) {
+		var storagePath *os.PathError
+		var storageMove *os.LinkError
+		switch {
+		case errors.As(err, &limit):
 			status = http.StatusRequestEntityTooLarge
 			failure = "Mỗi lượt gửi tối đa 20 GB. Hãy chia tệp thành nhiều lượt."
+		case errors.Is(err, syscall.ENOSPC):
+			status = http.StatusInsufficientStorage
+			failure = "Thiết bị nhận đã hết chỗ trống để lưu tệp."
+		case errors.As(err, &storagePath), errors.As(err, &storageMove):
+			status = http.StatusInternalServerError
+			failure = "WiFiBox không ghi được tệp vào kho trên thiết bị nhận."
 		}
 		if count > 0 {
 			failure = fmt.Sprintf("Đã lưu %d tệp trước khi gặp lỗi. %s", count, failure)

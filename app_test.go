@@ -114,6 +114,37 @@ func TestConcurrentUploadsKeepEachFile(t *testing.T) {
 	if err != nil || len(files) != 8 {
 		t.Fatalf("expected eight completed files: %v, %v", files, err)
 	}
+	lengths := make(map[int]bool)
+	for _, file := range files {
+		content, err := app.storage.ReadFile(file.Name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		lengths[len(content)] = true
+	}
+	if len(lengths) != 8 {
+		t.Fatalf("expected eight distinct uploads, got lengths %v", lengths)
+	}
+}
+
+func TestUploadSkipsFilenameReservedByPhone(t *testing.T) {
+	app := testApp(t)
+	const name = "BrightM8-1.0.apk"
+	claim := ".reserve-" + name
+	if err := app.storage.WriteFile(claim, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.saveFile(strings.NewReader("apk contents"), name); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.storage.Lstat(claim); err != nil {
+		t.Fatalf("upload removed another writer's reservation: %v", err)
+	}
+	files, err := app.files()
+	const want = "BrightM8-1.0 (2).apk"
+	if err != nil || len(files) != 1 || files[0].Name != want {
+		t.Fatalf("upload did not use a separate filename: %v, %v", files, err)
+	}
 }
 
 func createUpload(t *testing.T, token, name string, data []byte, complete bool) (*bytes.Buffer, string) {

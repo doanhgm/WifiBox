@@ -41,15 +41,25 @@ internal object FileStore {
 
     private fun publish(staging: File, directory: File, name: String) {
         val dot = name.lastIndexOf('.')
-        val extension = if (dot > 0 && name.length - dot <= 32) name.substring(dot) else ""
+        val extension = if (dot > 0 && name.substring(dot).toByteArray().size <= 32) name.substring(dot) else ""
         val stem = name.removeSuffix(extension)
         repeat(1000) { index ->
             val target = if (index == 0) name else "$stem (${index + 1})$extension"
+            val destination = File(directory, target)
+            // Use the same exclusive reservation as uploads from a browser.
+            val claim = File(directory, ".reserve-$target")
+            if (!claim.createNewFile()) return@repeat
             try {
-                Os.link(staging.absolutePath, File(directory, target).absolutePath)
+                try {
+                    Os.lstat(destination.absolutePath)
+                    return@repeat
+                } catch (error: ErrnoException) {
+                    if (error.errno != OsConstants.ENOENT) throw error
+                }
+                Os.rename(staging.absolutePath, destination.absolutePath)
                 return
-            } catch (error: ErrnoException) {
-                if (error.errno != OsConstants.EEXIST) throw error
+            } finally {
+                claim.delete()
             }
         }
         throw IOException("Too many files with the same name")

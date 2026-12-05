@@ -122,13 +122,33 @@ func (app *transferApp) saveFile(source io.Reader, name string) error {
 		if attempt > 0 {
 			target = fmt.Sprintf("%s (%d)%s", stem, attempt+1, ext)
 		}
-		if err := app.storage.Link(temp, target); errors.Is(err, fs.ErrExist) {
+		if err := publishFile(app.storage, temp, target); errors.Is(err, fs.ErrExist) {
 			continue
 		} else {
 			return err
 		}
 	}
 	return errors.New("quá nhiều tệp trùng tên")
+}
+
+func publishFile(storage *os.Root, temp, target string) error {
+	// FileStore.kt uses the same reservation when copying a file from the phone.
+	// Android allows renaming within app storage but can deny hard links.
+	claim := ".reserve-" + target
+	file, err := storage.OpenFile(claim, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		return err
+	}
+	defer storage.Remove(claim)
+	if err := file.Close(); err != nil {
+		return err
+	}
+	if _, err := storage.Lstat(target); err == nil {
+		return fs.ErrExist
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return storage.Rename(temp, target)
 }
 
 var mediaTypes = map[string]string{
